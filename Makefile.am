@@ -1,7 +1,6 @@
 ## Makefile.am -- Process this file with automake to produce Makefile.in
 ##
-##   Copyright (C) 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011
-##   Free Software Foundation, Inc.
+##   Copyright (C) 2003-2019, 2021-2026 Free Software Foundation, Inc.
 ##   Written by Gary V. Vaughan, 2003
 ##
 ##   This file is part of GNU Libtool.
@@ -17,21 +16,19 @@
 ## GNU General Public License for more details.
 ##
 ## You should have received a copy of the GNU General Public License
-## along with GNU Libtool; see the file COPYING.  If not, a copy
-## can be downloaded from  http://www.gnu.org/licenses/gpl.html,
-## or obtained by writing to the Free Software Foundation, Inc.,
-## 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+## along with GNU Libtool.  If not, see <https://www.gnu.org/licenses/>.
 #####
 
-ACLOCAL_AMFLAGS  	= -I libltdl/m4
+ACLOCAL_AMFLAGS		= -I m4
 
 AM_CPPFLAGS		=
 AM_LDFLAGS		=
 
-DIST_SUBDIRS		= .
+SUBDIRS			= . gnulib-tests
+DIST_SUBDIRS		= $(SUBDIRS)
 EXTRA_DIST		=
 
-BUILT_SOURCES		= libtool libtoolize
+BUILT_SOURCES		= libtool libtoolize libtool-next-version
 
 CLEANFILES		=
 MOSTLYCLEANFILES	=
@@ -43,55 +40,76 @@ noinst_LTLIBRARIES	=
 lib_LTLIBRARIES		=
 EXTRA_LTLIBRARIES	=
 
-auxdir			= libltdl/config
-m4dir			= libltdl/m4
-
-# Using `cd' in backquotes may print the directory name, use this instead:
+# Using 'cd' in backquotes may print the directory name, use this instead:
 lt__cd		= CDPATH="$${ZSH_VERSION+.}$(PATH_SEPARATOR)" && cd
 
-MKSTAMP = $(SHELL) $(srcdir)/$(auxdir)/mkstamp
-
-timestamp = set dummy `$(MKSTAMP) $(srcdir)`; shift; \
-	case $(VERSION) in \
-	  *[acegikmoqsuwy]) TIMESTAMP=" $$1 $$2" ;; \
-	  *) TIMESTAMP="" ;; \
-	esac
-
-rebuild = rebuild=:; $(timestamp); correctver=$$1
+git_version_gen = '$(SHELL)' '$(aux_dir)/git-version-gen' '--fallback' '$(VERSION)' '.tarball-version'
+rebuild = rebuild=:; revision=`$(lt__cd) $(srcdir) && $(git_version_gen) | $(SED) 's|-.*$$||'`
 
 
 # ---------- #
 # Bootstrap. #
 # ---------- #
 
-sh_files	= $(auxdir)/general.m4sh $(auxdir)/getopt.m4sh
-EXTRA_DIST     += bootstrap $(srcdir)/libtoolize.in $(auxdir)/ltmain.m4sh \
-		  $(auxdir)/mkstamp $(sh_files) \
-		  ChangeLog.1996 ChangeLog.1997 ChangeLog.1998 \
-		  ChangeLog.1999 ChangeLog.2000 ChangeLog.2001 \
-		  ChangeLog.2002 ChangeLog.2003 ChangeLog.2004 \
-		  ChangeLog.2005 ChangeLog.2006 ChangeLog.2007 \
-		  ChangeLog.2008 ChangeLog.2009 ChangeLog.2010
-CLEANFILES     += libtool libtoolize libtoolize.tmp \
-		  $(auxdir)/ltmain.tmp $(m4dir)/ltversion.tmp
+SCRIPT_ENV	= GREP='$(GREP)' SED='$(SED)'
+
+build_scripts	= $(srcdir)/$(aux_dir)/announce-gen \
+		  $(srcdir)/$(aux_dir)/do-release-commit-and-tag \
+		  $(srcdir)/$(aux_dir)/gendocs.sh \
+		  $(srcdir)/$(aux_dir)/git-version-gen \
+		  $(srcdir)/$(aux_dir)/gnu-web-doc-update \
+		  $(srcdir)/$(aux_dir)/gnupload \
+		  $(srcdir)/$(aux_dir)/useless-if-before-free \
+		  $(srcdir)/$(aux_dir)/vc-list-files
+
+EXTRA_DIST     += bootstrap bootstrap.conf $(build_scripts) cfg.mk maint.mk \
+		  GNUmakefile
+CLEANFILES     += libtool libtoolize libtool-next-version
+
+## If a file is named several times below, and especially if it
+## is a distributed file created during Libtool bootstrap, we
+## put it in a variable in accordance with the DRY principle.
+## Use '$(srcdir)' for the benefit of non-GNU makes: referring
+## to them by their variable makes sure they appear as targets
+## and dependencies with '$(srcdir)' consistently.
+configure_ac	= $(srcdir)/configure.ac
+config_status	= $(top_builddir)/config.status
+extract_trace	= $(srcdir)/$(aux_dir)/extract-trace
+funclib_sh	= $(srcdir)/$(aux_dir)/funclib.sh
+inline_source	= $(srcdir)/$(aux_dir)/inline-source
+libtoolize_in	= $(srcdir)/libtoolize.in
+libtoolnextv_in	= $(srcdir)/libtool-next-version.in
+ltmain_sh	= $(srcdir)/$(aux_dir)/ltmain.sh
+ltmain_in	= $(srcdir)/$(aux_dir)/ltmain.in
+libtool_m4	= $(srcdir)/$(macro_dir)/libtool.m4
+ltversion_in	= $(srcdir)/$(macro_dir)/ltversion.in
+ltversion_m4	= $(srcdir)/$(macro_dir)/ltversion.m4
+no_bogus_macros	= $(srcdir)/$(aux_dir)/no-bogus-m4-defines
+options_parser	= $(srcdir)/$(aux_dir)/options-parser
+u2d_copyright	= $(srcdir)/$(aux_dir)/update-copyright
+
+EXTRA_DIST     += $(extract_trace) $(funclib_sh) $(inline_source) \
+		  $(libtoolize_in) $(libtoolnextv_in) \
+		  $(ltmain_in) $(ltmain_sh) \
+		  $(ltversion_in) $(ltversion_m4) $(no_bogus_macros) \
+		  $(options_parser) $(u2d_copyright)
 
 ## These are the replacements that need to be made at bootstrap time,
 ## because they must be static in distributed files, and not accidentally
 ## changed by configure running on the build machine.
-bootstrap_edit  = sed \
-		  -e 's,@MACRO_VERSION\@,$(VERSION),g' \
-		  -e "s,@MACRO_REVISION\@,$$correctver,g" \
-		  -e "s,@MACRO_SERIAL\@,$$serial,g" \
-		  -e 's,@PACKAGE\@,$(PACKAGE),g' \
-		  -e 's,@PACKAGE_BUGREPORT\@,$(PACKAGE_BUGREPORT),g' \
-		  -e 's,@PACKAGE_URL\@,$(PACKAGE_URL),g' \
-		  -e 's,@PACKAGE_NAME\@,$(PACKAGE_NAME),g' \
-		  -e "s,@package_revision\@,$$correctver,g" \
-		  -e 's,@PACKAGE_STRING\@,$(PACKAGE_NAME) $(VERSION),g' \
-		  -e 's,@PACKAGE_TARNAME\@,$(PACKAGE),g' \
-		  -e 's,@PACKAGE_VERSION\@,$(VERSION),g' \
-		  -e "s,@TIMESTAMP\@,$$TIMESTAMP,g" \
-		  -e 's,@VERSION\@,$(VERSION),g'
+bootstrap_edit  = $(SED) \
+		  -e 's|@MACRO_VERSION\@|$(VERSION)|g' \
+		  -e "s|@MACRO_REVISION\@|$$revision|g" \
+		  -e "s|@MACRO_SERIAL\@|$$serial|g" \
+		  -e 's|@PACKAGE\@|$(PACKAGE)|g' \
+		  -e 's|@PACKAGE_BUGREPORT\@|$(PACKAGE_BUGREPORT)|g' \
+		  -e 's|@PACKAGE_URL\@|$(PACKAGE_URL)|g' \
+		  -e 's|@PACKAGE_NAME\@|$(PACKAGE_NAME)|g' \
+		  -e "s|@package_revision\@|$$revision|g" \
+		  -e 's|@PACKAGE_STRING\@|$(PACKAGE_NAME) $(VERSION)|g' \
+		  -e 's|@PACKAGE_TARNAME\@|$(PACKAGE)|g' \
+		  -e 's|@PACKAGE_VERSION\@|$(VERSION)|g' \
+		  -e 's|@VERSION\@|$(VERSION)|g'
 
 ## We build ltversion.m4 here, instead of from config.status,
 ## because config.status is rerun each time one of configure's
@@ -101,29 +119,26 @@ bootstrap_edit  = sed \
 ## We used to do this with a 'stamp-vcl' file, but non-gmake builds
 ## would rerun configure on every invocation, so now we manually
 ## check the version numbers from the build rule when necessary.
-## Use `$(srcdir)/m4' for the benefit of non-GNU makes: this is
-## how ltversion.m4 appears in our dependencies.
-EXTRA_DIST += $(m4dir)/ltversion.in $(srcdir)/$(m4dir)/ltversion.m4
-$(srcdir)/$(m4dir)/ltversion.m4: $(m4dir)/ltversion.in configure.ac ChangeLog
-	@target='$(srcdir)/$(m4dir)/ltversion.m4'; $(rebuild); \
-	if test -f "$$target"; then \
-	  set dummy `sed -n '/^# serial /p' "$$target"`; shift; \
-	  actualver=1.$$3; \
-	  test "$$actualver" = "$$correctver" && rebuild=false; \
+$(ltversion_m4): $(ltversion_in) $(dotversion)
+	@$(rebuild); \
+	if test -f '$@'; then \
+	  eval `'$(SED)' -n '/^macro_revision=/p' '$@'`; \
+	  test "x$$macro_revision" = "x$$revision" && rebuild=false; \
 	fi; \
 	for prereq in $?; do \
-	  case $$prereq in *ChangeLog | *configure.ac);; *) rebuild=:;; esac; \
+	  case $$prereq in *.version);; *) rebuild=:;; esac; \
 	done; \
 	if $$rebuild; then \
-	  cd $(srcdir); \
-	  rm -f $(m4dir)/ltversion.tmp; \
-	  serial=`echo "$$correctver" | sed 's,^1[.],,g'`; \
-	  echo $(bootstrap_edit) \
-	    $(srcdir)/$(m4dir)/ltversion.in \> $(srcdir)/$(m4dir)/ltversion.m4; \
-	  $(bootstrap_edit) \
-		  $(m4dir)/ltversion.in > $(m4dir)/ltversion.tmp; \
-	  chmod a-w $(m4dir)/ltversion.tmp; \
-	  mv -f $(m4dir)/ltversion.tmp $(m4dir)/ltversion.m4; \
+	  rm -f '$@'; \
+	  if test -d '$(srcdir)/.git' && git --version >/dev/null 2>&1; then \
+	    $(git_commit_count) > '$(srcdir)/.serial'; \
+	  fi; \
+	  serial=`cat '$(srcdir)/.serial'`; \
+	  if test 0 = '$(AM_DEFAULT_VERBOSITY)' && test 1 != '$(V)'; \
+	    then echo "  GEN     " $@; \
+	  else echo $(bootstrap_edit) "'$(ltversion_in)' > '$@'"; fi; \
+	  $(bootstrap_edit) '$(ltversion_in)' > '$@'; \
+	  chmod a-w '$@'; \
 	fi
 
 ## And for similar reasons, ltmain.sh can't be built from config.status.
@@ -131,82 +146,106 @@ $(srcdir)/$(m4dir)/ltversion.m4: $(m4dir)/ltversion.in configure.ac ChangeLog
 ## would rerun configure on every invocation, so now we manually
 ## check the version numbers from the build rule when necessary.
 ## !WARNING! If you edit this rule to change the contents of ltmain.sh,
-##           you must `touch $(srcdir)/$(auxdir)/ltmain.in' from the
+##           you must 'touch $(aux_dir)/ltmain.in' from the
 ##           shell if you need ltmain.sh to be regenerated.  Ideally, we
 ##           should make this rule depend on Makefile but that will break
 ##           distcheck (at least) by rebuilding ltmain.sh in the source
 ##           tree whenever config.status regenerates the Makefile.
-EXTRA_DIST += $(srcdir)/$(auxdir)/ltmain.sh
-$(srcdir)/$(auxdir)/ltmain.sh: $(sh_files) $(auxdir)/ltmain.m4sh configure.ac ChangeLog
-	@target='$(srcdir)/$(auxdir)/ltmain.sh'; $(rebuild); \
-	if test -f "$$target"; then \
-	  eval `sed -n '/^package_revision=/p' "$$target"`; \
-	  actualver=$$package_revision; \
-	  test "$$actualver" = "$$correctver" && rebuild=false; \
+$(ltmain_sh): $(ltmain_in) $(dotversion)
+	@$(rebuild); \
+	if test -f '$@'; then \
+	  eval `'$(SED)' -n '/^package_revision=/p' '$@'`; \
+	  test "x$$package_revision" = "x$$revision" && rebuild=false; \
 	fi; \
 	for prereq in $?; do \
-	  case $$prereq in *ChangeLog);; *) rebuild=:;; esac; \
+	  case $$prereq in *.version);; *) rebuild=:;; esac; \
 	done; \
 	if $$rebuild; then \
-	  cd $(srcdir); \
-	  rm -f $(auxdir)/ltmain.in $(auxdir)/ltmain.tmp \
-	    $(auxdir)/ltmain.sh; \
-	  echo $(M4SH) -B $(auxdir) $(auxdir)/ltmain.m4sh \
-	    \> $(auxdir)/ltmain.in; \
-	  $(M4SH) -B $(auxdir) $(auxdir)/ltmain.m4sh \
-	    > $(auxdir)/ltmain.in; \
-	  echo $(bootstrap_edit) \
-	    $(srcdir)/$(auxdir)/ltmain.in "> $$target"; \
-	  $(bootstrap_edit) -e '/^: \$${.*="@.*@"}$$/d' \
-	    $(auxdir)/ltmain.in > $(auxdir)/ltmain.tmp; \
-	  rm -f $(auxdir)/ltmain.in; \
-	  chmod a-w $(auxdir)/ltmain.tmp; \
-	  mv -f $(auxdir)/ltmain.tmp $(auxdir)/ltmain.sh; \
+	  rm -f '$@'; \
+	  if test 0 = '$(AM_DEFAULT_VERBOSITY)' && test 1 != '$(V)'; \
+	    then echo "  GEN     " $@; \
+	  else echo "$(inline_source) '$(ltmain_in)' |" $(bootstrap_edit) "> '$@'"; fi; \
+	  $(SCRIPT_ENV) '$(inline_source)' '$(ltmain_in)' | $(bootstrap_edit) > '$@'; \
+	  chmod a-w '$@'; \
 	fi
 
-# Use `$(srcdir)' for the benefit of non-GNU makes: this is
-# how libtoolize.in appears in our dependencies.
-EXTRA_DIST += libtoolize.m4sh
-$(srcdir)/libtoolize.in: $(sh_files) libtoolize.m4sh Makefile.am
-	cd $(srcdir); \
-	rm -f libtoolize.in libtoolize.tmp; \
-	$(M4SH) -B $(auxdir) libtoolize.m4sh > libtoolize.tmp; \
-	$(bootstrap_edit) libtoolize.tmp > libtoolize.in; \
-	rm -f libtoolize.tmp
+lt_Makefile_am	= $(srcdir)/$(ltdl_dir)/Makefile.am
+lt_Makefile_in	= $(srcdir)/$(ltdl_dir)/Makefile.in
+ltdl_mk		= $(srcdir)/$(ltdl_dir)/ltdl.mk
 
-$(srcdir)/libltdl/Makefile.am: $(srcdir)/libltdl/Makefile.inc
-	cd $(srcdir); \
-	in=libltdl/Makefile.inc; out=libltdl/Makefile.am; \
-	rm -f $$out; \
-	( $(SED) -n '1,/^.. DO NOT REMOVE THIS LINE -- /p' $$in; \
-	{ echo 'ACLOCAL_AMFLAGS = -I m4'; \
-	  echo 'AUTOMAKE_OPTIONS = foreign'; \
-	  echo 'AM_CPPFLAGS ='; \
-	  echo 'AM_LDFLAGS ='; \
-	  echo 'BUILT_SOURCES ='; \
-	  echo 'include_HEADERS ='; \
-	  echo 'noinst_LTLIBRARIES ='; \
-	  echo 'lib_LTLIBRARIES ='; \
-	  echo 'EXTRA_LTLIBRARIES ='; \
-	  echo 'EXTRA_DIST ='; \
-	  echo 'CLEANFILES ='; \
-	  echo 'MOSTLYCLEANFILES ='; \
-	}; \
-	$(SED) -n '/^.. DO NOT REMOVE THIS LINE -- /,$$p' $$in | \
-	$(SED) -e 's,libltdl_,,; s,libltdl/,,; s,: libltdl/,: ,' \
-	       -e 's,\$$(libltdl_,$$(,' \
-	) | \
-	$(SED) -e '/^.. DO NOT REMOVE THIS LINE -- /d' \
-	       -e '1s,^\(.. Makefile.\)inc.*,\1am -- Process this file with automake to produce Makefile.in,' > $$out;
-	chmod a-w $(srcdir)/libltdl/Makefile.am
+$(lt_Makefile_am): $(ltdl_mk)
+	$(AM_V_at)rm -f '$@'
+	$(AM_V_GEN)( '$(SED)' -n '1,/^.. DO NOT REMOVE THIS LINE -- /p' \
+	      '$(ltdl_mk)'; \
+	  { echo 'ACLOCAL_AMFLAGS = -I ../m4'; \
+	    echo 'AUTOMAKE_OPTIONS = foreign'; \
+	    echo 'AM_CPPFLAGS ='; \
+	    echo 'AM_LDFLAGS ='; \
+	    echo 'BUILT_SOURCES ='; \
+	    echo 'include_HEADERS ='; \
+	    echo 'noinst_LTLIBRARIES ='; \
+	    echo 'lib_LTLIBRARIES ='; \
+	    echo 'EXTRA_LTLIBRARIES ='; \
+	    echo 'EXTRA_DIST ='; \
+	    echo 'CLEANFILES ='; \
+	    echo 'MOSTLYCLEANFILES ='; \
+	  }; \
+	  '$(SED)' -n '/^.. DO NOT REMOVE THIS LINE -- /,$$p' \
+	      '$(ltdl_mk)' \
+	    |'$(SED)' -e 's|libltdl_||; s|libltdl/||; s|: libltdl/|: |' \
+	      -e '/^[	 ]*-I\$$(srcdir)\/libltdl -Ilibltdl \\/d' \
+	      -e 's|\$$(libltdl_|$$(|' \
+	) |'$(SED)' -e '/^.. DO NOT REMOVE THIS LINE -- /d' \
+	      -e '1s,^\(.. Makefile.\)inc.*,\1am -- Process this file with automake to produce Makefile.in,' > '$@'
+	$(AM_V_at)chmod a-w '$@'
 
+## Document the make macros that are needed to build bootstrap-deps
+## dependencies when called from 'bootstrap' (developer's machine),
+## where the Makefile.am is fed to make in its raw format before
+## 'configure' has found the correct values (on the build machine).
+bootstrap_files = \
+    $(lt_Makefile_am) \
+    $(ltmain_sh) \
+    $(ltversion_m4)
+
+.PHONY: bootstrap-deps bootstrap-deps-prep
+bootstrap-deps: bootstrap-deps-prep
+	$(MAKE) $(bootstrap_files)
+
+bootstrap-deps-prep:
+## The following variables are substituted by 'bootstrap-dep-preps'
+	@exit_cmd=:; \
+	test -z '$(srcdir)' \
+	    && echo "ERROR: don't call $(MAKE) with srcdir unset." \
+	    && exit_cmd=exit; \
+	test -z '$(PACKAGE)' \
+	    && echo "ERROR: don't call $(MAKE) with PACKAGE unset." \
+	    && exit_cmd=exit; \
+	test -z '$(PACKAGE_BUGREPORT)' \
+	    && echo "ERROR: don't call $(MAKE) with PACKAGE_BUGREPORT unset." \
+	    && exit_cmd=exit; \
+	test -z '$(PACKAGE_NAME)' \
+	    && echo "ERROR: don't call $(MAKE) with PACKAGE_NAME unset." \
+	    && exit_cmd=exit; \
+	test -z '$(PACKAGE_URL)' \
+	    && echo "ERROR: don't call $(MAKE) with PACKAGE_URL unset." \
+	    && exit_cmd=exit; \
+	test -z '$(SED)' \
+	    && echo "ERROR: don't call $(MAKE) with SED unset." \
+	    && exit_cmd=exit; \
+	test -z '$(VERSION)' \
+	    && echo "ERROR: don't call $(MAKE) with VERSION unset." \
+	    && exit_cmd=exit; \
+	$$exit_cmd 1
+	$(AM_V_at)rm -f $(bootstrap_files)
 
 ## Unfortunately, all this bogeyness means that we have to manually
 ## keep the generated files in libltdl up to date.
-LTDL_BOOTSTRAP_DEPS = $(srcdir)/libltdl/aclocal.m4 \
-	$(srcdir)/libltdl/stamp-mk \
-	$(srcdir)/libltdl/configure \
-	$(srcdir)/libltdl/config-h.in
+LTDL_BOOTSTRAP_DEPS = \
+	$(stamp_mk) \
+	$(lt_aclocal_m4) \
+	$(lt_config_h_in) \
+	$(lt_configure)
 
 all-local: $(LTDL_BOOTSTRAP_DEPS)
 
@@ -215,257 +254,438 @@ all-local: $(LTDL_BOOTSTRAP_DEPS)
 ## Libtool scripts. ##
 ## ---------------- ##
 
-configure_edit = sed \
-	-e 's,@aclocal_DATA\@,$(aclocalfiles),g' \
-	-e 's,@aclocaldir\@,$(aclocaldir),g' \
-	-e 's,@datadir\@,$(datadir),g' \
-	-e 's,@EGREP\@,$(EGREP),g' \
-	-e 's,@FGREP\@,$(FGREP),g' \
-	-e 's,@GREP\@,$(GREP),g' \
-	-e 's,@host_triplet\@,$(host_triplet),g' \
-	-e 's,@LN_S\@,$(LN_S),g' \
-	-e "s,@pkgconfig_files\@,$(auxfiles),g" \
-	-e 's,@pkgdatadir\@,$(pkgdatadir),g' \
-	-e "s,@pkgltdl_files\@,$(ltdldatafiles),g" \
-	-e 's,@prefix\@,$(prefix),g' \
-	-e 's,@SED\@,$(SED),g'
+abs_aux_dir = `$(lt__cd) '$(srcdir)/$(aux_dir)' && pwd`
+ltdl_ac_aux_dir = `$(SCRIPT_ENV) $(extract_trace) AC_CONFIG_AUX_DIR $(srcdir)/libltdl/configure.ac`
+
+configure_edit = $(bootstrap_edit) \
+	-e '/^\. /s|@auxscriptsdir\@|'$(abs_aux_dir)'|g' \
+	-e 's|@aclocaldir\@|$(aclocaldir)|g' \
+	-e 's|@aux_dir\@|$(aux_dir)|g' \
+	-e 's|@datadir\@|$(datadir)|g' \
+	-e 's|@EGREP\@|$(EGREP)|g' \
+	-e 's|@FGREP\@|$(FGREP)|g' \
+	-e 's|@GREP\@|$(GREP)|g' \
+	-e 's|@host_triplet\@|$(host_triplet)|g' \
+	-e 's|@LN_S\@|$(LN_S)|g' \
+	-e "s|@ltdl_ac_aux_dir\@|$(ltdl_ac_aux_dir)|g" \
+	-e 's|@macro_dir\@|$(macro_dir)|g' \
+	-e 's|@pkgauxdir\@|$(pkgauxdir)|g' \
+	-e 's|@pkgaux_files\@|$(pkgaux_scripts) $(pkgaux_data_files)|g' \
+	-e 's|@pkgaux_install_files\@|$(pkgaux_install_files)|g' \
+	-e 's|@pkgaux_parent_files\@|$(pkgaux_parent_files)|g' \
+	-e 's|@pkgdatadir\@|$(pkgdatadir)|g' \
+	-e 's|@pkgltdl_files\@|$(pkgltdl_files)|g' \
+	-e 's|@pkgmacro_files\@|$(pkgmacro_files)|g' \
+	-e 's|@prefix\@|$(prefix)|g' \
+	-e 's|@SED\@|$(SED)|g' \
+	-e 's|@srcdir\@|$(srcdir)|g'
 
 # The libtool distributor and the standalone libtool script.
-bin_SCRIPTS = libtoolize libtool
+bin_SCRIPTS = libtool
+# The "Update version info" wizard.
+bin_SCRIPTS += libtool-next-version
 
-libtoolize: $(srcdir)/libtoolize.in $(top_builddir)/config.status
-	rm -f libtoolize.tmp libtoolize
-	$(configure_edit) \
-		$(srcdir)/libtoolize.in > libtoolize.tmp
-	chmod a+x libtoolize.tmp
-	chmod a-w libtoolize.tmp
-	mv -f libtoolize.tmp libtoolize
+libtoolize: $(libtoolize_in) $(config_status)
+	$(AM_V_at)rm -f '$@'
+	$(AM_V_GEN)$(configure_edit) '$(libtoolize_in)' > '$@'
+	$(AM_V_at)chmod a+x '$@'
+	$(AM_V_at)chmod a-w '$@'
+
+libtool-next-version: $(libtoolnextv_in) $(config_status)
+	$(AM_V_at)rm -f '$@'
+	$(AM_V_GEN)$(bootstrap_edit) '$(libtoolnextv_in)' > '$@'
+	$(AM_V_at)chmod a+x '$@'
+	$(AM_V_at)chmod a-w '$@'
 
 # We used to do this with a 'stamp-vcl' file, but non-gmake builds
 # would rerun configure on every invocation, so now we manually
 # check the version numbers from the build rule when necessary.
-libtool: $(top_builddir)/config.status $(srcdir)/$(auxdir)/ltmain.sh ChangeLog
-	@target=libtool; $(rebuild); \
-	if test -f "$$target"; then \
-	  set dummy `./$$target --version | sed 1q`; actualver="$$5"; \
-	  test "$$actualver" = "$$correctver" && rebuild=false; \
+libtool: $(ltmain_sh) $(config_status) $(dotversion)
+	@$(rebuild); \
+	if test -f '$@'; then \
+	  eval `'$(SED)' -n '/^package_revision=/p' '$@'`; \
+	  test "$$package_revision" = "$$revision" && rebuild=false; \
 	fi; \
 	for prereq in $?; do \
-	  case $$prereq in *ChangeLog);; *) rebuild=:;; esac; \
+	  case $$prereq in *.version);; *) rebuild=:;; esac; \
 	done; \
 	if $$rebuild; then \
-	  echo $(SHELL) ./config.status $$target; \
-	  cd $(top_builddir) && $(SHELL) ./config.status $$target; \
+	  if test 0 = '$(AM_DEFAULT_VERBOSITY)' && test 1 != '$(V)'; \
+	    then echo "  GEN     " $@; \
+	  else echo '$(SHELL) $(top_builddir)/config.status "$@"'; fi; \
+	  cd '$(top_builddir)' && '$(SHELL)' ./config.status '$@'; \
 	fi
-
-.PHONY: configure-subdirs
-configure-subdirs distdir: $(DIST_MAKEFILE_LIST)
-@DIST_MAKEFILE_LIST@:
-	dir=`echo $@ | sed 's,^[^/]*$$,.,;s,/[^/]*$$,,'`; \
-	test -d $$dir || mkdir $$dir || exit 1; \
-	abs_srcdir=`$(lt__cd) $(srcdir) && pwd`; \
-	(cd $$dir && $$abs_srcdir/$$dir/configure --with-dist) || exit 1
 
 
 ## -------- ##
 ## Libltdl. ##
 ## -------- ##
 
-include libltdl/Makefile.inc
+include libltdl/ltdl.mk
 
-EXTRA_DIST += $(srcdir)/libltdl/stamp-mk $(m4dir)/lt~obsolete.m4
+lt_aclocal_m4	= $(srcdir)/$(ltdl_dir)/aclocal.m4
+lt_config_h_in	= $(srcdir)/$(ltdl_dir)/config-h.in
+lt_configure	= $(srcdir)/$(ltdl_dir)/configure
+lt_configure_ac	= $(srcdir)/$(ltdl_dir)/configure.ac
+stamp_mk	= $(srcdir)/$(ltdl_dir)/stamp-mk
 
-$(srcdir)/libltdl/Makefile.in: $(srcdir)/libltdl/Makefile.am \
-	    $(srcdir)/libltdl/aclocal.m4 
-	cd $(srcdir)/libltdl && $(AUTOMAKE) Makefile
+lt_obsolete_m4	= $(srcdir)/$(macro_dir)/lt~obsolete.m4
 
-$(srcdir)/libltdl/stamp-mk: $(srcdir)/libltdl/Makefile.in
-	cd $(srcdir)/libltdl && \
-	sed -e 's,config/mdate-sh,,' -e 's,config/texinfo.tex,,' \
-	    -e 's,config/mkinstalldirs,,' \
-	    < Makefile.in > Makefile.inT && \
-	mv -f Makefile.inT Makefile.in
-	echo stamp > $@
+EXTRA_DIST     += $(lt_aclocal_m4) \
+		  $(lt_configure) \
+		  $(lt_configure_ac) \
+		  $(lt_config_h_in) \
+		  $(lt_Makefile_am) \
+		  $(lt_Makefile_in) \
+		  $(lt_obsolete_m4) \
+		  $(stamp_mk)
 
-sub_aclocal_m4_deps = \
-	$(srcdir)/libltdl/configure.ac \
-	$(m4dir)/libtool.m4 \
-	$(m4dir)/ltoptions.m4 \
-	$(m4dir)/ltdl.m4 \
-	$(srcdir)/$(m4dir)/ltversion.m4 \
-	$(m4dir)/ltsugar.m4 \
-	$(m4dir)/argz.m4 \
-	$(m4dir)/lt~obsolete.m4
+$(lt_Makefile_in): $(lt_Makefile_am) $(lt_aclocal_m4) $(lt_config_h_in)
+	$(AM_V_GEN)cd '$(srcdir)/$(ltdl_dir)' && $(AUTOMAKE) Makefile
 
-sub_configure_deps = $(sub_aclocal_m4_deps) $(srcdir)/libltdl/aclocal.m4
+# Don't let unused scripts leak into the libltdl Makefile
+$(stamp_mk): $(lt_Makefile_in)
+	$(AM_V_at)T='$(srcdir)/$(aux_dir)/Makefile.tmp'; \
+	for p in $(srcdir)/$(aux_dir)/*; do \
+	  test -f "$$p" || continue; \
+	  f=`echo "$$p" | $(SED) 's|^$(srcdir)/$(aux_dir)/||'`; \
+	  case " $(pkgaux_scripts) ltmain.sh " in \
+	    *" $$f "*) ;; \
+	    *) '$(SED)' \
+		  -e 's|\(\$$([^)]*)/\)*'"$(ltdl_ac_aux_dir)/$$f"'\$$||' \
+		  -e 's|\(\$$([^)]*)/\)*'"$(ltdl_ac_aux_dir)/$$f"' ||' \
+		  -e '/^[	 ]*\\$$/d' \
+		'$(lt_Makefile_in)' > "$$T" \
+		  && mv -f "$$T" '$(lt_Makefile_in)';; \
+	  esac; \
+	done
+	$(AM_V_GEN)echo stamp > '$@'
 
-$(srcdir)/libltdl/aclocal.m4: $(sub_aclocal_m4_deps)
-	cd $(srcdir)/libltdl && $(ACLOCAL) -I m4
+lt_aclocal_m4_deps = \
+	$(lt_obsolete_m4) \
+	$(ltversion_m4) \
+	$(libtool_m4) \
+	$(srcdir)/$(macro_dir)/ltargz.m4 \
+	$(srcdir)/$(macro_dir)/ltdl.m4 \
+	$(srcdir)/$(macro_dir)/ltoptions.m4 \
+	$(srcdir)/$(macro_dir)/ltsugar.m4 \
+	$(srcdir)/$(macro_dir)/m4.m4 \
+	$(srcdir)/$(ltdl_dir)/configure.ac
 
-$(srcdir)/libltdl/configure: $(sub_configure_deps)
-	cd $(srcdir)/libltdl && $(AUTOCONF)
+lt_configure_deps = $(lt_aclocal_m4) $(lt_aclocal_m4_deps)
 
-$(srcdir)/libltdl/config-h.in: $(sub_configure_deps)
-	cd $(srcdir)/libltdl && $(AUTOHEADER)
-	touch $@
+$(lt_aclocal_m4): $(lt_aclocal_m4_deps)
+	$(AM_V_GEN)cd '$(srcdir)/$(ltdl_dir)' && $(ACLOCAL) -I ../m4
+
+$(lt_configure): $(lt_configure_deps) $(lt_config_h_in)
+	$(AM_V_GEN)cd '$(srcdir)/$(ltdl_dir)' && $(AUTOCONF)
+
+$(lt_config_h_in): $(lt_configure_deps)
+	$(AM_V_GEN)cd '$(srcdir)/$(ltdl_dir)' && $(AUTOHEADER)
+	$(AM_V_at)touch '$@'
 
 
 ## -------------- ##
 ## Documentation. ##
 ## -------------- ##
 
+doc_dir		= $(srcdir)/doc
+
+libtool_1	= $(doc_dir)/libtool.1
+libtoolize_1	= $(doc_dir)/libtoolize.1
+libtoolnextv_1	= $(doc_dir)/libtool-next-version.1
+notes_texi	= $(doc_dir)/notes.texi
+notes_txt	= $(doc_dir)/notes.txt
+
+EXTRA_DIST	+= $(doc_dir)/gendocs_template
+
+# A bug in automake 1.11.1 (at least) prevents us from using:
+#
+#   info_TEXINFOS	= $(doc_dir)/libtool.texi
+#
+# Producing the following error, even though srcdir is implicitly set:
+# "cannot open < ./$(srcdir)/doc/libtool.texi: No such file or directory"
 info_TEXINFOS		= doc/libtool.texi
-doc_libtool_TEXINFOS	= doc/PLATFORMS doc/fdl.texi doc/notes.texi
-EXTRA_DIST	       += $(srcdir)/doc/notes.txt
+doc_libtool_TEXINFOS	= $(doc_dir)/PLATFORMS $(doc_dir)/fdl.texi \
+			  $(notes_texi)
+EXTRA_DIST	       += $(notes_txt)
 ## Workaround for a texinfo bug described here:
 ## http://thread.gmane.org/gmane.comp.tex.texinfo.bugs/3930
 DISTCLEANFILES	       += libtool.dvi
 
-all-local: $(srcdir)/doc/notes.txt
+all-local: $(notes_txt)
 
-$(srcdir)/doc/notes.txt: $(srcdir)/doc/notes.texi
-	cd $(srcdir)/doc && \
-	  $(MAKEINFO) --no-headers $(MAKEINFOFLAGS) -o notes.txt notes.texi
+$(notes_txt): $(notes_texi)
+	$(AM_V_GEN)$(MAKEINFO) -P '$(srcdir)/doc' --no-headers \
+	    $(MAKEINFOFLAGS) -o '$@' '$(notes_texi)'
 
-dist_man1_MANS		= $(srcdir)/doc/libtool.1 $(srcdir)/doc/libtoolize.1
+dist_man1_MANS		= $(libtool_1) $(libtoolize_1) $(libtoolnextv_1)
 MAINTAINERCLEANFILES	+= $(dist_man1_MANS)
 update_mans = \
   PATH=".$(PATH_SEPARATOR)$$PATH"; export PATH; \
-  $(HELP2MAN) --output=$@
-$(srcdir)/doc/libtool.1: $(srcdir)/$(auxdir)/ltmain.sh
-	$(update_mans) --help-option=--help-all libtool
-$(srcdir)/doc/libtoolize.1: $(srcdir)/libtoolize.in
-	$(update_mans) libtoolize
+  $(HELP2MAN) --output='$@'
+
+# It's wrong to make distributed files (e.g. $(libtool_1)) rely on
+# files created in the build tree, so instead we regenerate the
+# manual pages if the sources for the build-tree files we want to
+# run have changed.
+$(libtool_1): $(ltmain_sh)
+	$(AM_V_GEN)$(update_mans) -n 'Provide generalized library-building support services' --help-option=--help-all libtool
+$(libtoolize_1): $(libtoolize_in)
+	$(AM_V_GEN)$(update_mans) -n 'Prepare a package to use libtool' libtoolize
+$(libtoolnextv_1): $(libtoolnextv_in)
+	$(AM_V_GEN)$(update_mans) -n 'Determines next version to use for a libtool library' libtool-next-version
+
 
 
 ## ------------- ##
 ## Installation. ##
 ## ------------- ##
 
-# These are required by libtoolize and must be executable when installed.
+ltdldir		= $(srcdir)/libltdl
+pkgauxdir	= $(pkgdatadir)/build-aux
+
 # The timestamps on these files must be preserved carefully so we install,
 # uninstall and set executable with custom rules here.
-auxexefiles	= config/compile config/config.guess config/config.sub \
-		  config/depcomp config/install-sh config/missing
-auxfiles	= $(auxexefiles) config/ltmain.sh
+pkgaux_parent_files	= ltmain.sh
+pkgaux_install_files	= config.guess config.sub install-sh
+pkgaux_data_files	= $(pkgaux_parent_files)
 
 # Everything that gets picked up by aclocal is automatically distributed,
 # this is the list of macro files we install on the user's system.
-aclocalfiles	= m4/argz.m4 m4/libtool.m4 m4/ltdl.m4 m4/ltoptions.m4 \
-		  m4/ltsugar.m4 m4/ltversion.m4 m4/lt~obsolete.m4
+pkgmacro_files	= libtool.m4 ltargz.m4 ltdl.m4 ltoptions.m4 ltsugar.m4 \
+		  ltversion.m4 lt~obsolete.m4
 
 ## These are installed as a subdirectory of pkgdatadir so that
-## libtoolize --ltdl can find them later:
-ltdldatafiles	= libltdl/COPYING.LIB \
-		  libltdl/README \
-		  libltdl/Makefile.inc \
-		  libltdl/Makefile.am \
-		  libltdl/configure.ac \
-		  libltdl/aclocal.m4 \
-		  libltdl/Makefile.in \
-		  libltdl/config-h.in \
-		  libltdl/configure \
-		  libltdl/argz_.h \
-		  libltdl/argz.c \
-		  libltdl/loaders/dld_link.c \
-		  libltdl/loaders/dlopen.c \
-		  libltdl/loaders/dyld.c \
-		  libltdl/loaders/load_add_on.c \
-		  libltdl/loaders/loadlibrary.c \
-		  libltdl/loaders/shl_load.c \
-		  libltdl/lt__dirent.c \
-		  libltdl/lt__strl.c \
-		  $(libltdl_libltdl_la_SOURCES)
+## libtoolize --ltdl can find them later. Note that this list requires
+## specific order to avoid unnecessary re-autotooling after libtoolize run.
+pkgltdl_files	= COPYING.LIB \
+		  Makefile.am \
+		  README \
+		  configure.ac \
+		  aclocal.m4 \
+		  Makefile.in \
+		  config-h.in \
+		  configure \
+		  libltdl/lt__alloc.h \
+		  libltdl/lt__argz_.h \
+		  libltdl/lt__dirent.h \
+		  libltdl/lt__glibc.h \
+		  libltdl/lt__private.h \
+		  libltdl/lt__strl.h \
+		  libltdl/lt_dlloader.h \
+		  libltdl/lt_error.h \
+		  libltdl/lt_system.h \
+		  libltdl/slist.h \
+		  loaders/dld_link.c \
+		  loaders/dlopen.c \
+		  loaders/dyld.c \
+		  loaders/load_add_on.c \
+		  loaders/loadlibrary.c \
+		  loaders/preopen.c \
+		  loaders/shl_load.c \
+		  lt__alloc.c \
+		  lt__argz.c \
+		  lt__dirent.c \
+		  lt__strl.c \
+		  lt_dlloader.c \
+		  lt_error.c \
+		  ltdl.c \
+		  ltdl.h \
+		  ltdl.mk \
+		  slist.c
 
-install-data-local: libltdl/Makefile.in
+install-data-local: $(lt_Makefile_in) install-scripts-local
 	@$(NORMAL_INSTALL)
 ## Don't install over the top of an old pkgdatadir
-	-rm -rf $(DESTDIR)$(pkgdatadir)/*
-## To avoid spurious reconfiguration when the user installs these files
-## with libtoolize, we have to install them in the correct order:
+	-rm -rf '$(DESTDIR)$(pkgdatadir)'/*
 ## First, put a copy of the libtool m4 macros in the aclocal dir
-	$(mkinstalldirs) $(DESTDIR)$(aclocaldir)
-	@list='$(aclocalfiles)'; for p in $$list; do \
-	  f=`echo "$$p" | sed 's|^.*/||'`; \
-	  echo " $(INSTALL_DATA) '$(srcdir)/$(m4dir)/$$f' '$(DESTDIR)$(aclocaldir)/$$f'"; \
-	  $(INSTALL_DATA) "$(srcdir)/$(m4dir)/$$f" "$(DESTDIR)$(aclocaldir)/$$f"; \
+	@list='$(pkgmacro_files)'; for p in $$list; do \
+	  d=`echo "$(DESTDIR)$(aclocaldir)/$$p" |$(SED) 's|[^/]*$$||'`; \
+	  test -d "$$d" || $(mkinstalldirs) "$$d"; \
+	  echo " $(INSTALL_DATA) '$(srcdir)/$(macro_dir)/$$p' '$(DESTDIR)$(aclocaldir)/$$p'"; \
+	  $(INSTALL_DATA) "$(srcdir)/$(macro_dir)/$$p" "$(DESTDIR)$(aclocaldir)/$$p"; \
 	done
 ## install the helper scripts
-	$(mkinstalldirs) $(DESTDIR)$(pkgdatadir)
-	$(mkinstalldirs) $(DESTDIR)$(pkgdatadir)/config
-	@list='$(auxexefiles)' && for p in $$list; do \
-	  echo " $(INSTALL_SCRIPT) '$(srcdir)/libltdl/$$p' '$(DESTDIR)$(pkgdatadir)/$$p'"; \
-	  $(INSTALL_SCRIPT) "$(srcdir)/libltdl/$$p" "$(DESTDIR)$(pkgdatadir)/$$p"; \
+	@list='$(pkgaux_scripts)' && \
+	for p in $$list; do \
+	  d=`echo "$(DESTDIR)$(pkgauxdir)/$$p" |$(SED) 's|[^/]*$$||'`; \
+	  test -d "$$d" || $(mkinstalldirs) "$$d"; \
+	  echo " $(INSTALL_SCRIPT) '$(srcdir)/$(aux_dir)/$$p' '$(DESTDIR)$(pkgauxdir)/$$p'"; \
+	  $(INSTALL_SCRIPT) "$(srcdir)/$(aux_dir)/$$p" "$(DESTDIR)$(pkgauxdir)/$$p"; \
 	done
-	$(INSTALL_DATA) "$(srcdir)/libltdl/config/ltmain.sh" "$(DESTDIR)$(pkgdatadir)/config/ltmain.sh" 
+	@list='$(pkgaux_data_files)' && for p in $$list; do \
+	  d=`echo "$(DESTDIR)$(pkgauxdir)/$$p" |$(SED) 's|[^/]*$$||'`; \
+	  test -d "$$d" || $(mkinstalldirs) "$$d"; \
+	  echo " $(INSTALL_DATA) '$(srcdir)/$(aux_dir)/$$p' '$(DESTDIR)$(pkgauxdir)/$$p'"; \
+	  $(INSTALL_DATA) "$(srcdir)/$(aux_dir)/$$p" "$(DESTDIR)$(pkgauxdir)/$$p"; \
+	done
 ## install the libltdl files
-	$(mkinstalldirs) $(DESTDIR)$(pkgdatadir)/libltdl
-	$(mkinstalldirs) $(DESTDIR)$(pkgdatadir)/libltdl/libltdl
-	$(mkinstalldirs) $(DESTDIR)$(pkgdatadir)/libltdl/loaders
-	@list='$(ltdldatafiles)' && for p in $$list; do \
-	  echo " $(INSTALL_DATA) '$(srcdir)/$$p' '$(DESTDIR)$(pkgdatadir)/$$p'"; \
-	  $(INSTALL_DATA) "$(srcdir)/$$p" "$(DESTDIR)$(pkgdatadir)/$$p"; \
+	@list='$(pkgltdl_files)' && for p in $$list; do \
+	  d=`echo "$(DESTDIR)$(pkgdatadir)/$$p" |$(SED) 's|[^/]*$$||'`; \
+	  test -d "$$d" || $(mkinstalldirs) "$$d"; \
+	  echo " $(INSTALL_DATA) '$(ltdldir)/$$p' '$(DESTDIR)$(pkgdatadir)/$$p'"; \
+	  $(INSTALL_DATA) "$(ltdldir)/$$p" "$(DESTDIR)$(pkgdatadir)/$$p"; \
 	done
-	-chmod a+x $(DESTDIR)$(pkgdatadir)/libltdl/configure
+	chmod a+x '$(DESTDIR)$(pkgdatadir)/configure'
+
+.PHONY: install-scripts-local
+install-scripts-local: $(lt_Makefile_in)
+## Inline helper-scripts for installed libtoolize script
+	@p=`echo libtoolize |sed -e '$(transform)'`; \
+	echo " $(SCRIPT_ENV) '$(inline_source)' libtoolize > '$(DESTDIR)$(bindir)/$$p'"; \
+	d=`echo "$(DESTDIR)$(bindir)/$$p" |$(SED) 's|[^/]*$$||'`; \
+	test -d "$$d" || $(mkinstalldirs) "$$d"; \
+	$(SCRIPT_ENV) '$(inline_source)' libtoolize > "$(DESTDIR)$(bindir)/$$p"; \
+	chmod a+x "$(DESTDIR)$(bindir)/$$p"
 
 
 ## ------------- ##
 ## Distribution. ##
 ## ------------- ##
 
-edit_readme_alpha = $(auxdir)/edit-readme-alpha
+edit_readme_alpha	= $(srcdir)/$(aux_dir)/edit-readme-alpha
+gitlog_to_changelog	= $(srcdir)/$(aux_dir)/gitlog-to-changelog
+git_log_fix		= $(srcdir)/$(aux_dir)/git-log-fix
+thanks_gen		= $(srcdir)/$(aux_dir)/thanks-gen
 
+dotserial		= $(distdir)/.serial
+dotversion		= $(top_srcdir)/.version
+tarball_version		= $(distdir)/.tarball-version
+readme			= $(distdir)/README
+changelog		= $(distdir)/ChangeLog
+changelog_old		= $(srcdir)/ChangeLog.old
+thanks			= $(distdir)/THANKS
+no_thanks		= $(srcdir)/NO-THANKS
+
+# Generate ChangeLog using git log entries for as far back as
+# they are in good shape, appending manual records from earlier.
+changelog_start_date = 2011-01-01
+$(changelog): FORCE
+	$(AM_V_GEN)if test -d '$(srcdir)/.git'; then \
+	  TZ=UTC $(gitlog_to_changelog) --amend=$(git_log_fix) \
+	      --ignore-matching=Omit-from-ChangeLog. \
+	      --format='%s%n%n%b%n' \
+	      --since=$(changelog_start_date) > '$@T'; \
+	  rm -f '$@'; mv '$@T' '$@'; \
+	  cat '$(changelog_old)' >> '$@'; \
+	fi
+
+# Sort in traditional ASCII order, regardless of the current locale;
+# otherwise we may get into trouble with distinct strings that the
+# current locale considers to be equal.
+ASSORT = LC_ALL=C sort
+
+# Generate THANKS using git log entries as far as possible, fixing
+# up omissions and errors from NO-THANKS configuration.
+$(thanks): FORCE
+	$(AM_V_GEN)if test -d '$(srcdir)/.git'; then \
+	  { \
+	    perl -ne '/^\#\#/ and exit; print' $(no_thanks); echo; \
+	    { perl -ne '/^$$/.../^$$/ and print' $(no_thanks) \
+	      | grep -v '^$$' | perl -pe 's/  +/\0/'; \
+	      {  sed -e '1,/\#\# /d' -e '/^\#\# /d' \
+		    -e 's|[	][	 ]*|	|' < $(no_thanks) \
+		  | tr '\t' '\0'; \
+		git log --pretty=format:'%aN%x00%aE'; \
+	      } | $(ASSORT) -u; \
+	    } | $(thanks_gen) \
+	      | LC_ALL=en_US.UTF-8 sort -f; \
+	    echo; \
+	    printf ';; %s\n' 'Local Variables:' 'coding: utf-8' End:; \
+	  } > '$@'; \
+	fi
+
+## Arrange so that .version appears only in the distribution
+## tarball, and never in a checked-out repository.
+EXTRA_DIST += $(dotversion)
+BUILT_SOURCES += $(dotversion)
+$(dotversion):
+	$(AM_V_GEN)echo '$(VERSION)' > '$@T' && mv '$@T' '$@'
+
+## Edit the README file for alpha releases.
 EXTRA_DIST += $(edit_readme_alpha)
+re_alpha_version = '\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*[-\.][-\.0-9a-z]*\)'
+$(readme): FORCE
+	@if test -n "`expr $(VERSION) : $(re_alpha_version)`"; then \
+	  if test 0 = '$(AM_DEFAULT_VERBOSITY)' && test 1 != '$(V)'; \
+	    then echo "  GEN     " $@; \
+	  else echo "$(SHELL) $(edit_readme_alpha) $@"; fi; \
+	  $(SHELL) $(edit_readme_alpha) '$@'; \
+	fi
+
+git_commit_count = git log --pretty=oneline |wc -l |$(SED) 's|[	 ]||g'
+
+dist-hook: $(changelog) $(thanks) $(dotversion) $(readme)
+## Arrange so that .tarball-version appears only in the distribution
+## tarball, and never in a checked-out repository.
+	echo '$(VERSION)' > $(tarball_version)
+## ...and similarly for .serial.
+	$(git_commit_count) > $(dotserial)
+## Ensure aclocal has not wrongly picked up old macro definitions.
+	$(no_bogus_macros)
+
+distcheck-hook: syntax-check
 
 uninstall-hook:
 	@$(NORMAL_UNINSTALL)
-	@list='$(ltdldatafiles) $(auxfiles)'; for f in $$list; do \
+	@list='$(pkgltdl_files)'; \
+	for f in $$list; do \
 	  echo " rm -f '$(DESTDIR)$(pkgdatadir)/$$f'"; \
 	  rm -f "$(DESTDIR)$(pkgdatadir)/$$f"; \
 	done
-	@for p in $(aclocalfiles); do \
-	  f=`echo "$$p" | sed 's|^.*/||'`; \
+	@list='$(pkgaux_scripts) $(pkgaux_data_files)'; \
+	for f in $$list; do \
+	  echo " rm -f '$(DESTDIR)$(pkgauxdir)/$$f'"; \
+	  rm -f "$(DESTDIR)$(pkgauxdir)/$$f"; \
+	done
+	@for p in $(pkgmacro_files); do \
+	  f=`echo "$$p" |$(SED) 's|^.*/||'`; \
 	  echo " rm -f '$(DESTDIR)$(aclocaldir)/$$f'"; \
 	  rm -f "$(DESTDIR)$(aclocaldir)/$$f"; \
 	done
-
-dist-hook:
-## Edit the README file for alpha releases.
-	case $(VERSION) in \
-	  *[a-z]) $(SHELL) $(srcdir)/$(edit_readme_alpha) $(distdir)/README ;; \
-	esac
-## Ensure aclocal has not wrongly picked up old macro definitions.
-	for macro in LT_INIT AC_PROG_LIBTOOL AM_PROG_LIBTOOL; do \
-	  if grep $$macro $(srcdir)/aclocal.m4 $(srcdir)/libltdl/aclocal.m4; then \
-	    echo "Bogus $$macro macro contents in an aclocal.m4 file." >&2; \
-	    exit 1; \
-	  else :; fi; \
-	done
+	@p=`echo libtoolize |sed -e '$(transform)'`; \
+	echo " rm -f '$(DESTDIR)$(bindir)/$$p'"; \
+	rm -f "$(DESTDIR)$(bindir)/$$p"
 
 
 ## ----------- ##
 ## Test suite. ##
 ## ----------- ##
 
-# The testsuite files are evaluated in the order given here.
+tests_dir	= $(top_srcdir)/tests
+package_m4	= $(tests_dir)/package.m4
+testsuite	= $(tests_dir)/testsuite
+
+# The testsuite files are evaluated in the order given here. When
+# adding new tests, make sure cmdline_wrap.at stays at the end so
+# that it can check for previous failures and skip if necessary.
 TESTSUITE	= tests/testsuite
 TESTSUITE_AT	= tests/testsuite.at \
-		  tests/getopt-m4sh.at \
+		  tests/configure-funcs.at \
 		  tests/libtoolize.at \
+		  tests/libtool.at \
+		  tests/demo.at \
+		  tests/pic_flag.at \
+		  tests/with-pic.at \
+		  tests/cdemo.at \
+		  tests/convenience.at \
+		  tests/depdemo.at \
 		  tests/help.at \
 		  tests/duplicate_members.at \
 		  tests/duplicate_conv.at \
 		  tests/duplicate_deps.at \
 		  tests/flags.at \
 		  tests/inherited_flags.at \
-		  tests/convenience.at \
 		  tests/link-order.at \
 		  tests/link-order2.at \
+		  tests/slimcc.at \
 		  tests/fail.at \
 		  tests/shlibpath.at \
 		  tests/runpath-in-lalib.at \
 		  tests/static.at \
 		  tests/export.at \
+		  tests/export-def.at \
 		  tests/search-path.at \
 		  tests/indirect_deps.at \
 		  tests/archive-in-archive.at \
@@ -473,12 +693,14 @@ TESTSUITE_AT	= tests/testsuite.at \
 		  tests/execute-mode.at \
 		  tests/bindir.at \
 		  tests/cwrapper.at \
+		  tests/deplib-path.at \
 		  tests/deplib-in-subdir.at \
 		  tests/infer-tag.at \
 		  tests/localization.at \
 		  tests/nocase.at \
 		  tests/install.at \
 		  tests/versioning.at \
+		  tests/versioning_script.at \
 		  tests/destdir.at \
 		  tests/old-m4-iface.at \
 		  tests/am-subdir.at \
@@ -495,76 +717,83 @@ TESTSUITE_AT	= tests/testsuite.at \
 		  tests/resident.at \
 		  tests/slist.at \
 		  tests/need_lib_prefix.at \
+		  tests/mdemo.at \
 		  tests/standalone.at \
 		  tests/subproject.at \
 		  tests/nonrecursive.at \
 		  tests/recursive.at \
+		  tests/tagdemo.at \
 		  tests/template.at \
 		  tests/ctor.at \
 		  tests/exceptions.at \
 		  tests/early-libtool.at \
-		  tests/with-pic.at \
 		  tests/no-executables.at \
 		  tests/deplibs-ident.at \
 		  tests/configure-iface.at \
-		  tests/stresstest.at \
-		  tests/cmdline_wrap.at \
-		  tests/pic_flag.at \
+		  tests/f77demo.at \
+		  tests/fcdemo.at \
 		  tests/darwin.at \
 		  tests/dumpbin-symbols.at \
 		  tests/deplibs-mingw.at \
-		  tests/sysroot.at
+		  tests/sysroot.at \
+		  tests/bug_62343.at	\
+		  tests/bug_71489.at \
+		  tests/bug_42313.at \
+		  tests/stresstest.at \
+		  tests/cmdline_wrap.at \
+		  $(NOTHING_ELSE)
 
-EXTRA_DIST     += $(srcdir)/$(TESTSUITE) $(TESTSUITE_AT) $(srcdir)/tests/package.m4
+EXTRA_DIST     += $(testsuite) $(TESTSUITE_AT) $(package_m4)
 
 # Be sure to reexport important environment variables:
 TESTS_ENVIRONMENT = MAKE="$(MAKE)" CC="$(CC)" CFLAGS="$(CFLAGS)" \
 	CPP="$(CPP)" CPPFLAGS="$(CPPFLAGS)" LD="$(LD)" LDFLAGS="$(LDFLAGS)" \
 	LIBS="$(LIBS)" LN_S="$(LN_S)" NM="$(NM)" RANLIB="$(RANLIB)" \
 	AR="$(AR)" \
-	M4SH="$(M4SH)" SED="$(SED)" STRIP="$(STRIP)" lt_INSTALL="$(INSTALL)" \
+	EGREP="$(EGREP)" FGREP="$(FGREP)" GREP="$(GREP)" SED="$(SED)" \
+	STRIP="$(STRIP)" lt_INSTALL="$(INSTALL)" \
 	MANIFEST_TOOL="$(MANIFEST_TOOL)" \
 	OBJEXT="$(OBJEXT)" EXEEXT="$(EXEEXT)" \
 	SHELL="$(SHELL)" CONFIG_SHELL="$(SHELL)" \
 	CXX="$(CXX)" CXXFLAGS="$(CXXFLAGS)" CXXCPP="$(CXXCPP)" \
+	OBJC="$(OBJC)" OBJCFLAGS="$(OBJCFLAGS)" \
+	OBJCXX="$(OBJCXX)" OBJCXXFLAGS="$(OBJCXXFLAGS)" \
+	ML64="$(ML64)" ML64FLAGS="$(ML64FLAGS)" \
 	F77="$(F77)" FFLAGS="$(FFLAGS)" \
 	FC="$(FC)" FCFLAGS="$(FCFLAGS)" \
 	GCJ="$(GCJ)" GCJFLAGS="$(GCJFLAGS)" \
+	lt_cv_with_aix_soname="$(with_aix_soname)" \
 	lt_cv_to_host_file_cmd="$(to_host_file_cmd)" \
 	lt_cv_to_tool_file_cmd="$(to_tool_file_cmd)"
 
 BUILDCHECK_ENVIRONMENT = _lt_pkgdatadir="$(abs_top_srcdir)" \
 	LIBTOOLIZE="$(abs_top_builddir)/libtoolize" \
 	LIBTOOL="$(abs_top_builddir)/libtool" \
-	tst_aclocaldir="$(abs_top_srcdir)/libltdl/m4"
+	tst_aclocaldir="$(abs_top_srcdir)/m4"
 
 INSTALLCHECK_ENVIRONMENT = \
-	LIBTOOLIZE="$(bindir)/`echo libtoolize | sed '$(program_transform_name)'`" \
-	LIBTOOL="$(bindir)/`echo libtool | sed '$(program_transform_name)'`" \
+	LIBTOOLIZE="$(bindir)/`echo libtoolize |$(SED) '$(program_transform_name)'`" \
+	LIBTOOL="$(bindir)/`echo libtool |$(SED) '$(program_transform_name)'`" \
 	LTDLINCL="-I$(includedir)" \
 	LIBLTDL="$(libdir)/libltdl.la" \
 	tst_aclocaldir="$(aclocaldir)"
 
-# Use `$(srcdir)' for the benefit of non-GNU makes: this is
-# how `testsuite' appears in our dependencies.
-$(srcdir)/$(TESTSUITE): $(srcdir)/tests/package.m4 $(TESTSUITE_AT) Makefile.am
-	cd $(srcdir)/tests && \
-	$(AUTOTEST) `echo $(TESTSUITE_AT) | sed 's,tests/,,g'` -o testsuite.tmp && \
-	mv -f testsuite.tmp testsuite
+$(testsuite): $(package_m4) $(TESTSUITE_AT) Makefile.am
+	$(AM_V_GEN)$(AUTOTEST) -I '$(srcdir)' -I '$(srcdir)/tests' $(TESTSUITE_AT) -o '$@'
 
-$(srcdir)/tests/package.m4: $(srcdir)/configure.ac Makefile.am
-	{ \
+$(package_m4): $(dotversion) Makefile.am
+	$(AM_V_GEN){ \
 	  echo '# Signature of the current package.'; \
-	  echo 'm4_define([AT_PACKAGE_NAME],      [@PACKAGE_NAME@])'; \
-	  echo 'm4_define([AT_PACKAGE_TARNAME],   [@PACKAGE_TARNAME@])'; \
-	  echo 'm4_define([AT_PACKAGE_VERSION],   [@PACKAGE_VERSION@])'; \
-	  echo 'm4_define([AT_PACKAGE_STRING],    [@PACKAGE_STRING@])'; \
-	  echo 'm4_define([AT_PACKAGE_BUGREPORT], [@PACKAGE_BUGREPORT@])'; \
-	  echo 'm4_define([AT_PACKAGE_URL],       [@PACKAGE_URL@])'; \
-	} | $(bootstrap_edit) > $(srcdir)/tests/package.m4
+	  echo 'm4_define([AT_PACKAGE_NAME],      [$(PACKAGE_NAME)])'; \
+	  echo 'm4_define([AT_PACKAGE_TARNAME],   [$(PACKAGE_TARNAME)])'; \
+	  echo 'm4_define([AT_PACKAGE_VERSION],   [$(PACKAGE_VERSION)])'; \
+	  echo 'm4_define([AT_PACKAGE_STRING],    [$(PACKAGE_STRING)])'; \
+	  echo 'm4_define([AT_PACKAGE_BUGREPORT], [$(PACKAGE_BUGREPORT)])'; \
+	  echo 'm4_define([AT_PACKAGE_URL],       [$(PACKAGE_URL)])'; \
+	} > '$@'
 
-tests/atconfig: $(top_builddir)/config.status
-	$(SHELL) ./config.status tests/atconfig
+tests/atconfig: $(config_status)
+	$(AM_V_GEN)$(SHELL) '$(config_status)' '$@'
 
 DISTCLEANFILES += tests/atconfig
 
@@ -576,411 +805,48 @@ testsuite_deps_uninstalled = $(testsuite_deps) libltdl/libltdlc.la \
 
 # Hook the test suite into the check rule
 check-local: $(testsuite_deps_uninstalled)
-	$(CD_TESTDIR); \
-	CONFIG_SHELL="$(SHELL)" $(SHELL) $$abs_srcdir/$(TESTSUITE) \
+	$(AM_V_at)$(CD_TESTDIR); \
+	CONFIG_SHELL='$(SHELL)' '$(SHELL)' "$$abs_srcdir/$(TESTSUITE)" \
 	  $(TESTS_ENVIRONMENT) $(BUILDCHECK_ENVIRONMENT) $(TESTSUITEFLAGS)
 
 # Run the test suite on the *installed* tree.
 installcheck-local: $(testsuite_deps)
-	$(CD_TESTDIR); \
-	CONFIG_SHELL="$(SHELL)" $(SHELL) $$abs_srcdir/$(TESTSUITE) \
+	$(AM_V_at)$(CD_TESTDIR); \
+	CONFIG_SHELL='$(SHELL)' '$(SHELL)' "$$abs_srcdir/$(TESTSUITE)" \
 	  $(TESTS_ENVIRONMENT) $(INSTALLCHECK_ENVIRONMENT) $(TESTSUITEFLAGS) \
-	  AUTOTEST_PATH="$(exec_prefix)/bin"
+	  AUTOTEST_PATH='$(exec_prefix)/bin'
 
+.PHONY: check-noninteractive-old
 check-noninteractive-old:
-	$(MAKE) $(AM_MAKEFLAGS) check-TESTS TESTS='$(NONINTERACTIVE_TESTS)'
-check-interactive-old:
-	$(MAKE) $(AM_MAKEFLAGS) check-TESTS TESTS='$(INTERACTIVE_TESTS)'
+	$(AM_V_at)'$(MAKE)' $(AM_MAKEFLAGS) check-TESTS TESTS='$(TESTS)'
 
 # Run only noninteractive parts of the new testsuite.
+.PHONY: check-noninteractive-new
 check-noninteractive-new: $(testsuite_deps_uninstalled)
-	$(CD_TESTDIR); \
-	CONFIG_SHELL="$(SHELL)" $(SHELL) $$abs_srcdir/$(TESTSUITE) \
+	$(AM_V_at)$(CD_TESTDIR); \
+	CONFIG_SHELL='$(SHELL)' '$(SHELL)' "$$abs_srcdir/$(TESTSUITE)" \
 	  $(TESTS_ENVIRONMENT) $(BUILDCHECK_ENVIRONMENT) \
-	  -k !interactive INNER_TESTSUITEFLAGS=",!interactive" \
+	  -k '!interactive' INNER_TESTSUITEFLAGS=',!interactive' \
 	  $(TESTSUITEFLAGS)
 
 # Run only interactive parts of the new testsuite.
-check-interactive-new: $(testsuite_deps_uninstalled)
-	$(CD_TESTDIR); \
-	CONFIG_SHELL="$(SHELL)" $(SHELL) $$abs_srcdir/$(TESTSUITE) \
+.PHONY: check-interactive
+check-interactive: $(testsuite_deps_uninstalled)
+	$(AM_V_at)$(CD_TESTDIR); \
+	CONFIG_SHELL='$(SHELL)' '$(SHELL)' "$$abs_srcdir/$(TESTSUITE)" \
 	  $(TESTS_ENVIRONMENT) $(BUILDCHECK_ENVIRONMENT) \
-	  -k interactive -k recursive INNER_TESTSUITEFLAGS=",interactive" \
+	  -k interactive -k recursive INNER_TESTSUITEFLAGS=',interactive' \
 	  $(TESTSUITEFLAGS)
 
-check-interactive: check-interactive-old check-interactive-new
+.PHONY: check-noninteractive
 check-noninteractive: check-noninteractive-old check-noninteractive-new
 
 # We need to remove any file droppings left behind by testsuite
-clean-local: clean-local-legacy
+clean-local:
 	-$(CD_TESTDIR); \
-	test -f $$abs_srcdir/$(TESTSUITE) && \
-	    $(SHELL) $$abs_srcdir/$(TESTSUITE) --clean
+	test -f "$$abs_srcdir/$(TESTSUITE)" && \
+	    '$(SHELL)' "$$abs_srcdir/$(TESTSUITE)" --clean
 
-
-## ------------- ##
-## Legacy tests. ##
-## ------------- ##
-
-# !WARNING! Don't add any new tests here, we are migrating to an
-#           Autotest driven framework, please add new test cases
-#           using the new framework above.  When the migration is
-#           complete this section should be removed.
-
-CXX_TESTS = \
-	tests/tagdemo-static.test \
-	tests/tagdemo-static-make.test \
-	tests/tagdemo-static-exec.test \
-	tests/tagdemo-conf.test \
-	tests/tagdemo-make.test \
-	tests/tagdemo-exec.test \
-	tests/tagdemo-shared.test \
-	tests/tagdemo-shared-make.test \
-	tests/tagdemo-shared-exec.test \
-	tests/tagdemo-undef.test \
-	tests/tagdemo-undef-make.test \
-	tests/tagdemo-undef-exec.test
-
-tests/tagdemo-undef-exec.log:	tests/tagdemo-undef-make.log
-tests/tagdemo-undef-make.log:	tests/tagdemo-undef.log
-tests/tagdemo-undef.log:	tests/tagdemo-shared-exec.log
-tests/tagdemo-shared-exec.log:	tests/tagdemo-shared-make.log
-tests/tagdemo-shared-make.log:	tests/tagdemo-shared.log
-tests/tagdemo-shared.log:	tests/tagdemo-exec.log
-tests/tagdemo-exec.log:		tests/tagdemo-make.log
-tests/tagdemo-make.log:		tests/tagdemo-conf.log
-tests/tagdemo-conf.log:		tests/tagdemo-static-exec.log
-tests/tagdemo-static-exec.log:	tests/tagdemo-static-make.log
-tests/tagdemo-static-make.log:	tests/tagdemo-static.log
-
-F77_TESTS = \
-	tests/f77demo-static.test \
-	tests/f77demo-static-make.test \
-	tests/f77demo-static-exec.test \
-	tests/f77demo-conf.test \
-	tests/f77demo-make.test \
-	tests/f77demo-exec.test \
-	tests/f77demo-shared.test \
-	tests/f77demo-shared-make.test \
-	tests/f77demo-shared-exec.test
-
-tests/f77demo-shared-exec.log:	tests/f77demo-shared-make.log
-tests/f77demo-shared-make.log:	tests/f77demo-shared.log
-tests/f77demo-shared.log:	tests/f77demo-exec.log
-tests/f77demo-exec.log:		tests/f77demo-make.log
-tests/f77demo-make.log:		tests/f77demo-conf.log
-tests/f77demo-conf.log:		tests/f77demo-static-exec.log
-tests/f77demo-static-exec.log:	tests/f77demo-static-make.log
-tests/f77demo-static-make.log:	tests/f77demo-static.log
-
-FC_TESTS = \
-	tests/fcdemo-static.test \
-	tests/fcdemo-static-make.test \
-	tests/fcdemo-static-exec.test \
-	tests/fcdemo-conf.test \
-	tests/fcdemo-make.test \
-	tests/fcdemo-exec.test \
-	tests/fcdemo-shared.test \
-	tests/fcdemo-shared-make.test \
-	tests/fcdemo-shared-exec.test
-
-tests/fcdemo-shared-exec.log:	tests/fcdemo-shared-make.log
-tests/fcdemo-shared-make.log:	tests/fcdemo-shared.log
-tests/fcdemo-shared.log:	tests/fcdemo-exec.log
-tests/fcdemo-exec.log:		tests/fcdemo-make.log
-tests/fcdemo-make.log:		tests/fcdemo-conf.log
-tests/fcdemo-conf.log:		tests/fcdemo-static-exec.log
-tests/fcdemo-static-exec.log:	tests/fcdemo-static-make.log
-tests/fcdemo-static-make.log:	tests/fcdemo-static.log
-
-COMMON_TESTS = \
-	tests/link.test \
-	tests/link-2.test \
-	tests/nomode.test \
-	tests/objectlist.test \
-	tests/quote.test \
-	tests/sh.test \
-	tests/suffix.test \
-	tests/tagtrace.test \
-	tests/cdemo-static.test \
-	tests/cdemo-static-make.test \
-	tests/cdemo-static-exec.test \
-	tests/demo-static.test \
-	tests/demo-static-make.test \
-	tests/demo-static-exec.test \
-	tests/demo-static-inst.test \
-	tests/demo-static-unst.test \
-	tests/depdemo-static.test \
-	tests/depdemo-static-make.test \
-	tests/depdemo-static-exec.test \
-	tests/depdemo-static-inst.test \
-	tests/depdemo-static-unst.test \
-	tests/mdemo-static.test \
-	tests/mdemo-static-make.test \
-	tests/mdemo-static-exec.test \
-	tests/mdemo-static-inst.test \
-	tests/mdemo-static-unst.test \
-	tests/cdemo-conf.test \
-	tests/cdemo-make.test \
-	tests/cdemo-exec.test \
-	tests/demo-conf.test \
-	tests/demo-make.test \
-	tests/demo-exec.test \
-	tests/demo-inst.test \
-	tests/demo-unst.test \
-	tests/demo-deplibs.test \
-	tests/depdemo-conf.test \
-	tests/depdemo-make.test \
-	tests/depdemo-exec.test \
-	tests/depdemo-inst.test \
-	tests/depdemo-unst.test \
-	tests/mdemo-conf.test \
-	tests/mdemo-make.test \
-	tests/mdemo-exec.test \
-	tests/mdemo-inst.test \
-	tests/mdemo-unst.test \
-	tests/mdemo-dryrun.test \
-	tests/mdemo2-conf.test \
-	tests/mdemo2-make.test \
-	tests/mdemo2-exec.test \
-	tests/pdemo-conf.test \
-	tests/pdemo-make.test \
-	tests/pdemo-exec.test \
-	tests/pdemo-inst.test \
-	tests/demo-nofast.test \
-	tests/demo-nofast-make.test \
-	tests/demo-nofast-exec.test \
-	tests/demo-nofast-inst.test \
-	tests/demo-nofast-unst.test \
-	tests/depdemo-nofast.test \
-	tests/depdemo-nofast-make.test \
-	tests/depdemo-nofast-exec.test \
-	tests/depdemo-nofast-inst.test \
-	tests/depdemo-nofast-unst.test \
-	tests/demo-pic.test \
-	tests/demo-pic-make.test \
-	tests/demo-pic-exec.test \
-	tests/demo-nopic.test \
-	tests/demo-nopic-make.test \
-	tests/demo-nopic-exec.test \
-	tests/cdemo-shared.test \
-	tests/cdemo-shared-make.test \
-	tests/cdemo-shared-exec.test \
-	tests/mdemo-shared.test \
-	tests/mdemo-shared-make.test \
-	tests/mdemo-shared-exec.test \
-	tests/mdemo-shared-inst.test \
-	tests/mdemo-shared-unst.test \
-	tests/cdemo-undef.test \
-	tests/cdemo-undef-make.test \
-	tests/cdemo-undef-exec.test
-
-# Actually, only demo-relink and depdemo-relink require interaction,
-# but they depend on the other tests being run beforehand.
-INTERACTIVE_TESTS = \
-	tests/demo-shared.test \
-	tests/demo-shared-make.test \
-	tests/demo-shared-exec.test \
-	tests/demo-shared-inst.test \
-	tests/demo-hardcode.test \
-	tests/demo-relink.test \
-	tests/demo-noinst-link.test \
-	tests/demo-shared-unst.test \
-	tests/depdemo-shared.test \
-	tests/depdemo-shared-make.test \
-	tests/depdemo-shared-exec.test \
-	tests/depdemo-shared-inst.test \
-	tests/depdemo-relink.test \
-	tests/depdemo-shared-unst.test
-
-tests/cdemo-undef-exec.log:	tests/cdemo-undef-make.log
-tests/cdemo-undef-make.log:	tests/cdemo-undef.log
-tests/cdemo-undef.log: @ORDER@	tests/cdemo-shared-exec.log
-tests/cdemo-shared-exec.log:	tests/cdemo-shared-make.log
-tests/cdemo-shared-make.log:	tests/cdemo-shared.log
-tests/cdemo-shared.log: @ORDER@	tests/cdemo-exec.log
-tests/cdemo-exec.log:		tests/cdemo-make.log
-tests/cdemo-make.log:		tests/cdemo-conf.log
-tests/cdemo-conf.log: @ORDER@	tests/cdemo-static-exec.log
-tests/cdemo-static-exec.log:	tests/cdemo-static-make.log
-tests/cdemo-static-make.log:	tests/cdemo-static.log
-
-tests/demo-shared-unst.log:	tests/demo-noinst-link.log
-tests/demo-noinst-link.log:	tests/demo-relink.log
-tests/demo-relink.log:		tests/demo-hardcode.log
-tests/demo-hardcode.log:	tests/demo-shared-inst.log
-tests/demo-shared-inst.log:	tests/demo-shared-exec.log
-tests/demo-shared-exec.log:	tests/demo-shared-make.log
-tests/demo-shared-make.log:	tests/demo-shared.log
-tests/demo-shared.log: @ORDER@	tests/demo-nopic-exec.log
-tests/demo-nopic-exec.log:	tests/demo-nopic-make.log
-tests/demo-nopic-make.log:	tests/demo-nopic.log
-tests/demo-nopic.log: @ORDER@	tests/demo-pic-exec.log
-tests/demo-pic-exec.log:	tests/demo-pic-make.log
-tests/demo-pic-make.log:	tests/demo-pic.log
-tests/demo-pic.log: @ORDER@	tests/demo-nofast-unst.log
-tests/demo-nofast-unst.log:	tests/demo-nofast-inst.log
-tests/demo-nofast-inst.log:	tests/demo-nofast-exec.log
-tests/demo-nofast-exec.log:	tests/demo-nofast-make.log
-tests/demo-nofast-make.log:	tests/demo-nofast.log
-tests/demo-nofast.log: @ORDER@	tests/demo-deplibs.log
-tests/demo-deplibs.log:		tests/demo-unst.log
-tests/demo-unst.log:		tests/demo-inst.log
-tests/demo-inst.log:		tests/demo-exec.log
-tests/demo-exec.log:		tests/demo-make.log
-tests/demo-make.log:		tests/demo-conf.log
-tests/demo-conf.log: @ORDER@	tests/demo-static-unst.log
-tests/demo-static-unst.log:	tests/demo-static-inst.log
-tests/demo-static-inst.log:	tests/demo-static-exec.log
-tests/demo-static-exec.log:	tests/demo-static-make.log
-tests/demo-static-make.log:	tests/demo-static.log
-
-tests/depdemo-shared-unst.log:	tests/depdemo-relink.log
-tests/depdemo-relink.log:	tests/depdemo-shared-inst.log
-tests/depdemo-shared-inst.log:	tests/depdemo-shared-exec.log
-tests/depdemo-shared-exec.log:	tests/depdemo-shared-make.log
-tests/depdemo-shared-make.log:	tests/depdemo-shared.log
-tests/depdemo-shared.log: @ORDER@ tests/depdemo-nofast-unst.log
-tests/depdemo-nofast-unst.log:	tests/depdemo-nofast-inst.log
-tests/depdemo-nofast-inst.log:	tests/depdemo-nofast-exec.log
-tests/depdemo-nofast-exec.log:	tests/depdemo-nofast-make.log
-tests/depdemo-nofast-make.log:	tests/depdemo-nofast.log
-tests/depdemo-nofast.log: @ORDER@ tests/depdemo-unst.log
-tests/depdemo-unst.log:		tests/depdemo-inst.log
-tests/depdemo-inst.log:		tests/depdemo-exec.log
-tests/depdemo-exec.log:		tests/depdemo-make.log
-tests/depdemo-make.log:		tests/depdemo-conf.log
-tests/depdemo-conf.log: @ORDER@	tests/depdemo-static-unst.log
-tests/depdemo-static-unst.log:	tests/depdemo-static-inst.log
-tests/depdemo-static-inst.log:	tests/depdemo-static-exec.log
-tests/depdemo-static-exec.log:	tests/depdemo-static-make.log
-tests/depdemo-static-make.log:	tests/depdemo-static.log
-
-tests/mdemo-shared-unst.log:	tests/mdemo-shared-inst.log
-tests/mdemo-shared-inst.log:	tests/mdemo-shared-exec.log
-tests/mdemo-shared-exec.log:	tests/mdemo-shared-make.log
-tests/mdemo-shared-make.log:	tests/mdemo-shared.log
-tests/mdemo-shared.log: @ORDER@	tests/mdemo-dryrun.log \
-				tests/mdemo2-exec.log
-
-tests/mdemo-dryrun.log:		tests/mdemo-unst.log
-tests/mdemo-unst.log:		tests/mdemo-inst.log
-tests/mdemo-inst.log:		tests/mdemo-exec.log
-tests/mdemo-exec.log:		tests/mdemo-make.log
-tests/mdemo-make.log:		tests/mdemo-conf.log
-tests/mdemo-conf.log: @ORDER@	tests/mdemo-static-unst.log
-tests/mdemo-static-unst.log:	tests/mdemo-static-inst.log
-tests/mdemo-static-inst.log:	tests/mdemo-static-exec.log
-tests/mdemo-static-exec.log:	tests/mdemo-static-make.log
-tests/mdemo-static-make.log:	tests/mdemo-static.log
-
-tests/mdemo2-exec.log:		tests/mdemo2-make.log
-tests/mdemo2-make.log:		tests/mdemo2-conf.log \
-				tests/mdemo-dryrun.log
-
-tests/pdemo-inst.log:		tests/pdemo-exec.log
-tests/pdemo-exec.log:		tests/pdemo-make.log
-tests/pdemo-make.log:		tests/pdemo-conf.log
-
-
-NONINTERACTIVE_TESTS = $(COMMON_TESTS)
-if HAVE_CXX
-NONINTERACTIVE_TESTS += $(CXX_TESTS)
-endif
-if HAVE_F77
-# f77demo-static-exec.test might be interactive on MSYS.
-INTERACTIVE_TESTS += $(F77_TESTS)
-endif
-if HAVE_FC
-NONINTERACTIVE_TESTS += $(FC_TESTS)
-endif
-TESTS = $(NONINTERACTIVE_TESTS) $(INTERACTIVE_TESTS)
-
-EXTRA_DIST     += $(srcdir)/tests/defs.in tests/defs.m4sh \
-		  $(COMMON_TESTS) $(CXX_TESTS) $(F77_TESTS) $(FC_TESTS) \
-		  $(INTERACTIVE_TESTS)
-DIST_SUBDIRS   += $(CONF_SUBDIRS)
-
-# The defs script shouldn't be recreated whenever the Makefile is
-# regenerated since the source tree can be read-only.
-check-recursive: tests/defs
-tests/defs: $(srcdir)/tests/defs.in
-	rm -f tests/defs.tmp tests/defs; \
-	$(configure_edit) $(srcdir)/tests/defs.in > tests/defs.tmp; \
-	mv -f tests/defs.tmp tests/defs
-
-# Use `$(srcdir)/tests' for the benefit of non-GNU makes: this is
-# how defs.in appears in our dependencies.
-$(srcdir)/tests/defs.in: $(auxdir)/general.m4sh tests/defs.m4sh Makefile.am
-	cd $(srcdir); \
-	rm -f tests/defs.in; \
-	$(M4SH) -B $(auxdir) tests/defs.m4sh > tests/defs.in
-
-# We need to remove any files that the above tests created.
-clean-local-legacy:
-	-for dir in $(CONF_SUBDIRS); do \
-	  if test -f $$dir/Makefile; then \
-	    (cd $$dir && $(MAKE) $(AM_MAKEFLAGS) distclean); \
-	  else :; fi; \
-	done
-	rm -rf _inst _inst-*
-
-# For distclean, we may have to fake Makefiles in the test directories
-# so that descending in DIST_SUBDIRS works.
-# Hide the additional dependency from automake so it still outputs the rule.
-distclean_recursive = distclean-recursive
-$(distclean_recursive): fake-distclean-legacy
-.PHONY: fake-distclean-legacy
-fake-distclean-legacy:
-	-for dir in $(CONF_SUBDIRS); do \
-	  if test ! -f $$dir/Makefile; then \
-	    $(mkinstalldirs) $$dir; \
-	    echo 'distclean: ; rm -f Makefile' > $$dir/Makefile; \
-	  else :; fi; \
-	done
-
-$(TESTS): tests/defs
-DISTCLEANFILES += tests/defs
-
-## Starlink: We keep a few generated files in the repository, because
-## this component is built at a time when the autotools aren't
-## available (obviously).  Unfortunately, this leaves us prey to
-## timestamp problems: checked out files are given a timestamp of
-## their checkin time, and this can lead to problems where things are
-## spuriously rebuilt.  So make the checkout-fixup target early on in
-## the build process, to force these timestamps into the correct order
-## in those few cases where it's necessary.  If the relevant source
-## files are genuinely subsequently modified, then a make before
-## commit will ensure they have the correct contents.
-BUILT_SOURCES = checkout-fixup
-
-checkout-fixup:
-	@echo "Fixing up post-checkout timestamps"
-## Doing all of these is slight overkill, since the README in the
-## parent directory advises that these generated files should be
-## committed separately from the sources, but it at least does no
-## harm, and means we don't lose if someone forgets to do that.
-	for f in \
-## Generated by aclocal
-	  aclocal.m4 \
-## Generated by autoconf
-	  configure \
-## Generated by automake
-	  Makefile.in doc/Makefile.in tests/Makefile.in \
-## Generated by make, using makeinfo
-	  doc/libtool.info \
-## The same, but for libltdl.  This is slightly dodgy, since libltdl appears
-## to have a largely independent automake setup.
-	  libltdl/aclocal.m4 libltdl/Makefile.in \
-	  libltdl/config-h.in libltdl/configure \
-	; do \
-	    touch $$f; \
-	  done
-## We have touched configure: if we don't now touch config.status, make
-## will do './configure --recheck' (which doesn't do any harm, but
-## is untidy and wastes time).
-	test -f config.status && touch config.status || true
-	test -f libltdl/config.status && touch libltdl/config.status || true
-	date >checkout-fixup
-
-MAINTAINERCLEANFILES = checkout-fixup
+## An empty target to depend on when a rule needs to always run
+## whenever it is visited.
+FORCE:

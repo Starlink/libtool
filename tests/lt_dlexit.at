@@ -1,6 +1,7 @@
 # lt_dlexit.at -- test libltdl functionality                  -*- Autotest -*-
 #
-#   Copyright (C) 2007, 2008, 2010 Free Software Foundation, Inc.
+#   Copyright (C) 2007-2008, 2010-2019, 2021-2026 Free Software
+#   Foundation, Inc.
 #   Written by Dave Brolley & Ralf Wildenhues, 2007
 #
 #   This file is part of GNU Libtool.
@@ -16,10 +17,7 @@
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with GNU Libtool; see the file COPYING.  If not, a copy
-# can be downloaded from  http://www.gnu.org/licenses/gpl.html,
-# or obtained by writing to the Free Software Foundation, Inc.,
-# 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+# along with GNU Libtool.  If not, see <https://www.gnu.org/licenses/>.
 ####
 
 # Try to keep the new interfaces of HEAD separate from those of
@@ -31,8 +29,8 @@ AT_SETUP([lt_dlexit unloading libs])
 AT_KEYWORDS([libltdl])
 
 # Test for
-# http://lists.gnu.org/archive/html/bug-libtool/2007-01/msg00014.html
-# http://lists.gnu.org/archive/html/bug-libtool/2008-03/msg00013.html
+# https://lists.gnu.org/archive/html/bug-libtool/2007-01/msg00014.html
+# https://lists.gnu.org/archive/html/bug-libtool/2008-03/msg00013.html
 
 AT_DATA([main.c],
 [[#include <ltdl.h>
@@ -61,11 +59,11 @@ xdlsymtest (lt_dlhandle handle, const char *func, const char *var)
   pfun_T pf = (pfun_T) lt_dlsym (handle, func);
   pvar_T pv = (pvar_T) lt_dlsym (handle, var);
   if (pf == NULL) {
-    fprintf (stderr, "function `%s' not found\n", func);
+    fprintf (stderr, "function '%s' not found\n", func);
     return 1;
   }
   if (pv == NULL) {
-    fprintf (stderr, "variable `%s' not found\n", var);
+    fprintf (stderr, "variable '%s' not found\n", var);
     return 1;
   }
   return (*pf) (*pv);
@@ -117,8 +115,12 @@ AT_DATA([b1.c],
 [[#ifdef __cplusplus
 extern "C" {
 #endif
-#if defined DLL_EXPORT && defined _WIN32 && defined _MSC_VER
-#  define LIBA1_SCOPE extern __declspec (dllimport)
+#if defined DLL_EXPORT
+#  if defined __CYGWIN__ || defined _WIN32 || defined WIN32
+#    if defined _MSC_VER
+#      define LIBA1_SCOPE extern __declspec (dllimport)
+#    endif
+#  endif
 #endif
 #if !defined LIBA1_SCOPE
 #  define LIBA1_SCOPE extern
@@ -139,7 +141,7 @@ int vb1 = 3;
 # Skip this test when called from:
 #    make distcheck DISTCHECK_CONFIGURE_FLAGS=--disable-ltdl-install
 AT_CHECK([case $LIBLTDL in #(
- */_inst/lib/*) test -f $LIBLTDL || (exit 77) ;;
+ */_inst/lib/*) test -f "$LIBLTDL" || (exit 77) ;;
 esac], [], [ignore])
 
 CPPFLAGS="$LTDLINCL $CPPFLAGS"
