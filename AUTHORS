@@ -14,23 +14,23 @@
     Ossama Othman		ossama@debian.org
     Robert Boehne		rboehne@ricardo-us.com
     Scott James Remnant		scott@netsplit.com
-
-* GNU Libtool and libltdl are currently being cajoled, bullied,
-  rewritten and otherwise dragged into the future by:
-
-    Gary V. Vaughan		gary@gnu.org
-    Bob Friesenhahn		bfriesen@simple.dallas.tx.us
     Peter O'Gorman		peter@pogma.com
     Ralf Wildenhues		Ralf.Wildenhues@gmx.de
-
-* The following people also enjoy write access under the given rules:
-
+    Gary V. Vaughan		gary@vaughan.pe
+    Bob Friesenhahn		bfriesen@simple.dallas.tx.us
     Peter Rosin			peda@lysator.liu.se
     Noah Misch			noah@cs.caltech.edu
     Charles Wilson		libtool@cwilson.fastmail.fm
+    Brooks Moses		bmoses@google.com
+    Alex Ameen			alex.ameen.tx@gmail.com
+
+* GNU Libtool is currently being cajoled, bullied,
+  rewritten and otherwise dragged into the future by:
+
+    Ileana Dumitrescu	ileanadumitrescu95@gmail.com
 -- 
-  Copyright (C) 1996, 1998, 1999, 2000, 2001, 2002, 2003, 2004, 2005,
-  2006, 2007, 2008, 2009, 2010 Free Software Foundation, Inc.
+  Copyright (C) 1996, 1998-2019, 2021-2026 Free Software Foundation,
+  Inc.
 
   This file is part of GNU Libtool.
 
@@ -45,7 +45,4 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with GNU Libtool; see the file COPYING.  If not, a copy
-can be downloaded from  http://www.gnu.org/licenses/gpl.html,
-or obtained by writing to the Free Software Foundation, Inc.,
-51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+along with GNU Libtool.  If not, see <https://www.gnu.org/licenses/>.
